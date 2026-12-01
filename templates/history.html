@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block content %}<header><small>LOCAL RECORDS</small><h1>Classification history</h1></header><article>{% for r in records %}<p>#{{r.id}} · {{r.created_at}} · {{r.category.title()}} · {{r.confidence}}% · {{r.points}} points</p>{% else %}<p>No history yet.</p>{% endfor %}</article>{% endblock %}

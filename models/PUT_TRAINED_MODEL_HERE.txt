@@ -1,0 +1,1 @@
+Copy your existing models/mobilenetv2_waste.pth into this folder. It is not bundled in this ZIP.

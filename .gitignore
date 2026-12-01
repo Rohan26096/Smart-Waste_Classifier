@@ -1,0 +1,1 @@
+venv/\n__pycache__/\n*.py[cod]\n.DS_Store\ndatabase/*.db\nmodels/*.pth\n
