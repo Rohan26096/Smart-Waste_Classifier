@@ -10,7 +10,7 @@
 
 <section class="grid">
 
-    <!-- Upload section -->
+    <!-- Upload Section -->
     <article>
         <h2>01 · Upload an image</h2>
 
@@ -28,7 +28,7 @@
                 <input type="file" name="image" id="imageInput" accept="image/jpeg,image/png,image/webp" required>
             </label>
 
-
+            <!-- Persistent Image Preview -->
             {% if uploaded_image_url %}
             <div id="previewContainer" style="display:block; margin-top:18px;">
                 {% else %}
@@ -44,17 +44,22 @@
                     </h3>
 
                     <img id="imagePreview" {% if uploaded_image_url %} src="{{ uploaded_image_url }}" {% endif %}
-                        alt="Uploaded waste item" style="width:100%; max-height:280px; object-fit:contain;
-               border-radius:12px; border:1px solid #31513e;
-               background:#0b1711;">
+                        alt="Uploaded waste item" style="
+                        width:100%;
+                        max-height:280px;
+                        object-fit:contain;
+                        border-radius:12px;
+                        border:1px solid #31513e;
+                        background:#0b1711;
+                    ">
 
                     <p id="imageName" class="chips">
                         {% if uploaded_image_url %}
                         Image submitted successfully
                         {% endif %}
                     </p>
-                </div>
 
+                </div>
 
                 <button {% if not model_ready %}disabled{% endif %}>
                     Classify item →
@@ -68,7 +73,7 @@
     </article>
 
 
-    <!-- Classification result -->
+    <!-- Classification Result -->
     <article>
         <h2>02 · Classification result</h2>
 
@@ -77,11 +82,13 @@
         {% if result.is_confident %}
 
         <div class="prediction">
+
             <h2>{{ result.raw_class.title() }}</h2>
 
             <b>{{ result.confidence }}% confidence</b>
 
             <h3>Disposal recommendation</h3>
+
             <strong>{{ result.guide.bin }}</strong>
 
             <ul>
@@ -102,20 +109,28 @@
             </h3>
 
             <small>{{ result.impact.note }}</small>
+
         </div>
 
         {% else %}
 
         <h2>Human review recommended</h2>
+
         <p>Confidence: {{ result.confidence }}%</p>
+
+        <p class="caution">
+            The model is not sufficiently confident.
+            Please verify the waste category manually.
+        </p>
 
         {% endif %}
 
-        <h3>Class probabilities</h3>
+        <!-- Vertical Bar Chart -->
+        <h3>Classification probability analysis</h3>
 
-        {% for s in result.scores %}
-        <p>{{ s["class"] }} · {{ s.probability }}%</p>
-        {% endfor %}
+        <div style="width:100%; height:300px; margin-top:20px;">
+            <canvas id="probabilityChart"></canvas>
+        </div>
 
         {% else %}
 
@@ -125,47 +140,23 @@
         </div>
 
         {% endif %}
+
     </article>
 
 </section>
 
+
+<!-- Information Notice -->
 <p class="notice">
     Visual material prediction only. The model does not assess cleanliness,
     hazards or local recycling eligibility. Follow local collection rules.
 </p>
 
 
-<!-- Live image preview -->
-<script>
-    const imageInput = document.getElementById("imageInput");
-    const previewContainer = document.getElementById("previewContainer");
-    const imagePreview = document.getElementById("imagePreview");
-    const imageName = document.getElementById("imageName");
-    const previewHeading = document.getElementById("previewHeading");
-
-    let currentPreviewURL = null;
-
-    imageInput.addEventListener("change", function () {
-        const file = this.files[0];
-
-        if (!file) return;
-
-        if (currentPreviewURL) {
-            URL.revokeObjectURL(currentPreviewURL);
-        }
-
-        currentPreviewURL = URL.createObjectURL(file);
-
-        imagePreview.src = currentPreviewURL;
-        imageName.textContent = file.name;
-        previewHeading.textContent = "Selected image";
-
-        previewContainer.style.display = "block";
-    });
-</script>
-
+<!-- Image Preview Script -->
 <script>
     document.addEventListener("DOMContentLoaded", function () {
+
         const imageInput = document.getElementById("imageInput");
         const previewContainer = document.getElementById("previewContainer");
         const imagePreview = document.getElementById("imagePreview");
@@ -174,23 +165,159 @@
 
         if (!imageInput) return;
 
+        let currentPreviewURL = null;
+
         imageInput.addEventListener("change", function () {
+
             const file = this.files[0];
 
             if (!file) return;
 
-            if (!file.type.startsWith("image/")) {
-                alert("Please select a valid image.");
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                alert("Please select a JPG, PNG or WEBP image.");
                 this.value = "";
                 return;
             }
 
-            imagePreview.src = URL.createObjectURL(file);
+            if (currentPreviewURL) {
+                URL.revokeObjectURL(currentPreviewURL);
+            }
+
+            currentPreviewURL = URL.createObjectURL(file);
+
+            imagePreview.src = currentPreviewURL;
             imageName.textContent = file.name;
             previewHeading.textContent = "Selected image";
+
             previewContainer.style.display = "block";
+
         });
+
     });
 </script>
+
+
+<!-- Chart.js Vertical Bar Chart -->
+{% if result %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const canvas = document.getElementById("probabilityChart");
+
+        if (!canvas || typeof Chart === "undefined") return;
+
+        const labels = {{ result.scores | map(attribute = 'class') | list | tojson
+    }};
+    const values = {{ result.scores | map(attribute = 'probability') | list | tojson }};
+    const predictedClass = {{ result.raw_class | title | tojson }};
+
+    // Highlight the highest predicted category.
+    const colors = labels.map(label =>
+        label.toLowerCase() === predictedClass.toLowerCase()
+            ? "#75DDA0"
+            : "rgba(117, 221, 160, 0.35)"
+    );
+
+    new Chart(canvas, {
+
+        type: "bar",
+
+        data: {
+            labels: labels,
+
+            datasets: [{
+                label: "Prediction probability",
+                data: values,
+                backgroundColor: colors,
+                borderRadius: 8,
+                borderSkipped: false,
+                maxBarThickness: 45
+            }]
+        },
+
+        options: {
+
+            // Explicitly use vertical bars.
+            indexAxis: "x",
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            animation: {
+                duration: 1200,
+                easing: "easeOutQuart"
+            },
+
+            plugins: {
+
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label: function (context) {
+                            return "Probability: " +
+                                context.parsed.y.toFixed(2) + "%";
+                        }
+                    }
+                }
+
+            },
+
+            scales: {
+
+                y: {
+
+                    beginAtZero: true,
+                    max: 100,
+
+                    title: {
+                        display: true,
+                        text: "Probability (%)",
+                        color: "#a9b9ae"
+                    },
+
+                    ticks: {
+                        color: "#a9b9ae",
+
+                        callback: function (value) {
+                            return value + "%";
+                        }
+                    },
+
+                    grid: {
+                        color: "rgba(255,255,255,0.08)"
+                    }
+
+                },
+
+                x: {
+
+                    ticks: {
+                        color: "#e7f2e9",
+                        maxRotation: 35,
+                        minRotation: 0
+                    },
+
+                    grid: {
+                        display: false
+                    }
+
+                }
+
+            }
+
+        }
+
+    });
+
+});
+</script>
+
+{% endif %}
 
 {% endblock %}
