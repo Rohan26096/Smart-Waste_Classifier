@@ -1,100 +1,35 @@
-
 from pathlib import Path
 from uuid import uuid4
 
-import torch
 from flask import Flask, render_template, request, flash, url_for
 from PIL import Image, ImageOps, UnidentifiedImageError
-from torchvision import models, transforms
 
 from recommendations.disposal_guide import DISPOSAL_GUIDE, estimate_impact
 from services.history import init_db, add_record, get_history, get_stats
+from services.model_service import (
+    CLASSES,
+    THRESHOLD,
+    ALLOWED_EXTENSIONS,
+    active_model_name,
+    get_active_model,
+    load_model,
+    predict_image,
+)
 
 
 BASE = Path(__file__).resolve().parent
-MODEL_PATH = BASE / "models" / "mobilenetv2_waste.pth"
 DB = BASE / "database" / "waste_history.db"
 UPLOAD_DIR = BASE / "static" / "uploads"
 
-CLASSES = ["cardboard", "glass", "metal", "paper", "plastic", "trash"]
-THRESHOLD = 0.60
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
-
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-device = torch.device(
-    "mps" if torch.backends.mps.is_available()
-    else "cuda" if torch.cuda.is_available()
-    else "cpu"
-)
 
 app = Flask(__name__)
 app.secret_key = "change-this-local-key"
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
-prep = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(
-        [0.485, 0.456, 0.406],
-        [0.229, 0.224, 0.225]
-    )
-])
 
-model = None
-
-
-def load_model():
-    global model
-
-    if not MODEL_PATH.exists():
-        return False
-
-    checkpoint = torch.load(
-        MODEL_PATH,
-        map_location=device,
-        weights_only=False
-    )
-
-    net = models.mobilenet_v2(weights=None)
-    net.classifier[1] = torch.nn.Linear(net.last_channel, 6)
-
-    net.load_state_dict(checkpoint["model_state_dict"])
-    model = net.to(device).eval()
-
-    return True
-
-
-def predict(img):
-    with torch.no_grad():
-        probs = torch.softmax(
-            model(
-                prep(img.convert("RGB"))
-                .unsqueeze(0)
-                .to(device)
-            ),
-            dim=1
-        )[0]
-
-    conf, idx = probs.max(0)
-    category = CLASSES[int(idx)]
-
-    return {
-        "raw_class": category,
-        "confidence": round(float(conf) * 100, 2),
-        "is_confident": float(conf) >= THRESHOLD,
-        "scores": sorted(
-            [
-                {
-                    "class": cls.title(),
-                    "probability": round(float(prob) * 100, 2)
-                }
-                for cls, prob in zip(CLASSES, probs.cpu())
-            ],
-            key=lambda item: item["probability"],
-            reverse=True
-        )
-    }
+def _bundle():
+    return get_active_model()
 
 
 def save_uploaded_image(file):
@@ -133,17 +68,26 @@ def index():
     result = None
     uploaded_image_url = None
 
+    bundle = _bundle()
+
     if request.method == "POST":
         file = request.files.get("image")
 
         if not file or not file.filename:
             flash("Choose an image first.")
 
-        elif model is None:
-            flash(
-                "Model weights missing. Copy your trained checkpoint "
-                "into models/mobilenetv2_waste.pth."
-            )
+        elif bundle is None:
+            active = active_model_name()
+            if active == "convnext":
+                flash(
+                    "Model weights missing. Copy the trained ConvNeXt checkpoint "
+                    "into models/convnext_tiny_optimized.pth."
+                )
+            else:
+                flash(
+                    "Model weights missing. Copy your trained checkpoint "
+                    "into models/mobilenetv2_waste.pth."
+                )
 
         else:
             try:
@@ -154,7 +98,7 @@ def index():
 
                 with Image.open(image_path) as uploaded_image:
                     image = uploaded_image.convert("RGB")
-                    result = predict(image)
+                    result = predict_image(bundle, image)
 
                 uploaded_image_url = url_for(
                     "static",
@@ -186,10 +130,16 @@ def index():
             except (UnidentifiedImageError, OSError):
                 flash("Unable to process this image. Please try another.")
 
+    model_ready = bundle is not None
+    model_name = bundle["display_name"] if bundle is not None else active_model_name()
+    device = str(bundle["device"]) if bundle is not None else ""
+
     return render_template(
         "index.html",
         result=result,
-        model_ready=model is not None,
+        model_ready=model_ready,
+        model_name=model_name,
+        device=device,
         uploaded_image_url=uploaded_image_url
     )
 
@@ -213,14 +163,17 @@ def history():
 
 @app.route("/health")
 def health():
+    bundle = _bundle()
     return {
         "status": "ok",
-        "model_loaded": model is not None,
-        "device": str(device)
+        "model_loaded": bundle is not None,
+        "model": bundle["display_name"] if bundle is not None else active_model_name(),
+        "model_key": bundle["name"] if bundle is not None else active_model_name(),
+        "device": str(bundle["device"]) if bundle is not None else "",
     }
 
 
 if __name__ == "__main__":
     init_db(DB)
-    load_model()
+    load_model(active_model_name())
     app.run(host="127.0.0.1", port=5001, debug=False)

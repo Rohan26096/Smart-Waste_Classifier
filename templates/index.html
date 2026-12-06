@@ -18,6 +18,10 @@
             {{ "MODEL READY" if model_ready else "MODEL WEIGHTS NEEDED" }}
         </p>
 
+        <p class="chips">
+            Active model: {{ model_name }}{% if device %} · device: {{ device }}{% endif %}
+        </p>
+
         <form method="post" enctype="multipart/form-data">
 
             <label class="drop">
@@ -86,6 +90,8 @@
             <h2>{{ result.raw_class.title() }}</h2>
 
             <b>{{ result.confidence }}% confidence</b>
+
+            <small>Predicted by {{ result.model_display }}</small>
 
             <h3>Disposal recommendation</h3>
 
