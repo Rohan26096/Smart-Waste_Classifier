@@ -1,1 +1,14 @@
-venv/\n__pycache__/\n*.py[cod]\n.DS_Store\ndatabase/*.db\nmodels/*.pth\n
+venv/
+.venv/
+.venv-convnext/
+__pycache__/
+*.py[cod]
+.DS_Store
+database/*.db
+database/*.db-journal
+models/*.pth
+static/uploads/
+.pytest_cache/
+*.tmp
+"><|end|><|start|>write_file to=assistant<|channel|>analysis<|message|>{"file":".gitignore","message":"String replace applied successfully."}<|end|><|start|>advisor<|channel|>analysis<|message|>Wait, adding reports/*.png to gitignore might be undesirable? The repo already tracks? Actually reports pngs are untracked from convnext. The original .gitignore didn't ignore pngs. But reports are generated. The task says handle temporary/generated files appropriately. Ignoring generated report pngs is reasonable but might hide. However original repo may track confusion_matrix.png? Let me check git tracked files.<|end|><|start|>start_of_turn<|channel|>assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
+cd C:/Users/sumanth/OneDrive/Desktop/Smart-Waste_Classifier && git ls-files reports/ | head

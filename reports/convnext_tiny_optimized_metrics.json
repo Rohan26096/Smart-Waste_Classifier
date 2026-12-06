@@ -1,0 +1,58 @@
+{
+  "architecture": "ConvNeXt-Tiny",
+  "classes": [
+    "cardboard",
+    "glass",
+    "metal",
+    "paper",
+    "plastic",
+    "trash"
+  ],
+  "test_samples": 380,
+  "loss": 0.15115694171798072,
+  "accuracy": 0.9552631578947368,
+  "precision_macro": 0.9571827224266248,
+  "recall_macro": 0.9534002873120927,
+  "f1_macro": 0.9541835990939408,
+  "precision_per_class": [
+    0.9818181818181818,
+    0.926829268292683,
+    0.9393939393939394,
+    0.945054945054945,
+    1.0,
+    0.95
+  ],
+  "recall_per_class": [
+    0.9,
+    1.0,
+    1.0,
+    0.9662921348314607,
+    0.9041095890410958,
+    0.95
+  ],
+  "f1_per_class": [
+    0.9391304347826087,
+    0.9620253164556962,
+    0.96875,
+    0.9555555555555556,
+    0.9496402877697842,
+    0.95
+  ],
+  "best_validation_macro_f1": 0.9334565518656427,
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "pytorch_version": "2.14.1+cu132",
+  "cuda_version": "13.2",
+  "mixed_precision": true,
+  "batch_size": 8,
+  "epochs_completed": 18,
+  "training_seconds": 482.82,
+  "checkpoint_size_mb": 106.21,
+  "approx_average_image_inference_ms": 2.4,
+  "split_counts": {
+    "train": 1768,
+    "test": 380,
+    "val": 379
+  },
+  "seed": 42
+}
